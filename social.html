@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>unreal-mac-getstats-fix — Social Card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#060810;--teal:#00d4ff;--purple:#a78bfa;--amber:#f59e0b;--green:#34d399;--red:#f87171;
+  --text:#f0f4ff;--dim:rgba(240,244,255,.5);
+  --font:'Space Grotesk',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+}
+html,body{width:1200px;height:630px;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--font)}
+
+.bg{position:absolute;inset:0;overflow:hidden}
+.bg-gradient{position:absolute;inset:0;
+  background:radial-gradient(ellipse 80% 60% at 15% 50%,rgba(124,58,237,.22) 0%,transparent 55%),
+             radial-gradient(ellipse 60% 70% at 85% 20%,rgba(0,212,255,.16) 0%,transparent 55%),
+             linear-gradient(180deg,#060810 0%,#0b0820 50%,#060810 100%);
+}
+canvas{position:absolute;inset:0}
+
+/* Terminal-style crash trace on the right */
+.term{
+  position:absolute;top:50%;right:60px;transform:translateY(-50%);
+  width:460px;
+  background:rgba(8,10,20,.78);
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:14px;
+  box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px rgba(0,212,255,.06) inset;
+  overflow:hidden;
+  font-family:var(--mono);
+}
+.term-head{
+  display:flex;align-items:center;gap:8px;
+  padding:12px 16px;
+  background:rgba(255,255,255,.04);
+  border-bottom:1px solid rgba(255,255,255,.06);
+}
+.term-head .dot{width:11px;height:11px;border-radius:50%;background:#4a4f60}
+.term-head .dot.r{background:#ff5f56}
+.term-head .dot.y{background:#ffbd2e}
+.term-head .dot.g{background:#27c93f}
+.term-head .label{
+  margin-left:8px;font-size:11px;color:rgba(255,255,255,.4);letter-spacing:.08em;text-transform:uppercase;
+}
+.term-body{
+  padding:18px 20px 18px;
+  font-size:13px;line-height:1.78;color:rgba(220,228,255,.55);
+}
+.term-body .crash{color:var(--red);font-weight:600;letter-spacing:.02em}
+.term-body .frame{display:block;white-space:nowrap}
+.term-body .frame .idx{color:rgba(255,255,255,.22);display:inline-block;width:18px}
+.term-body .frame .sym{color:rgba(220,228,255,.55)}
+.term-body .frame.hit{color:#fff}
+.term-body .frame.hit .sym{
+  color:rgba(255,255,255,.40);
+  text-decoration:line-through;
+  text-decoration-color:rgba(248,113,113,.65);
+  text-decoration-thickness:2px;
+}
+.term-body .patched{
+  margin-top:14px;padding-top:14px;
+  border-top:1px dashed rgba(255,255,255,.08);
+  display:flex;align-items:center;gap:10px;
+  color:var(--green);font-weight:600;font-size:13px;letter-spacing:.04em;
+}
+.term-body .patched .pill{
+  background:rgba(52,211,153,.12);
+  border:1px solid rgba(52,211,153,.40);
+  color:#a7f3d0;
+  padding:3px 10px;border-radius:6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+}
+
+/* Content */
+.content{position:absolute;top:50%;left:80px;transform:translateY(-50%);max-width:560px;z-index:10}
+.tag{
+  font-size:13px;font-weight:600;letter-spacing:.32em;text-transform:uppercase;
+  color:var(--teal);opacity:.9;margin-bottom:22px;
+}
+.tag .sep{opacity:.35;margin:0 10px}
+.title{
+  font-size:82px;font-weight:700;line-height:.96;letter-spacing:-.03em;
+  background:linear-gradient(130deg,#fff 18%,#a5d8ff 55%,#9b8cff 92%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  margin-bottom:18px;
+}
+.tagline{
+  font-size:21px;font-weight:400;color:var(--dim);line-height:1.42;
+  max-width:520px;margin-bottom:30px;
+}
+.meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pill{
+  display:inline-flex;align-items:center;gap:8px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);
+  border-radius:30px;padding:9px 18px;
+  font-size:13px;font-weight:500;letter-spacing:.06em;
+}
+.pill .lbl{opacity:.4;font-size:10px;text-transform:uppercase;letter-spacing:.18em}
+.pill .url{color:var(--teal);opacity:.92;font-family:var(--mono);font-size:13px}
+
+/* Footer */
+.footer{
+  position:absolute;bottom:32px;left:80px;right:80px;
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:11px;font-weight:600;letter-spacing:.20em;text-transform:uppercase;
+  color:rgba(255,255,255,.30);
+}
+</style>
+</head>
+<body>
+<div class="bg">
+  <div class="bg-gradient"></div>
+  <canvas id="stars"></canvas>
+</div>
+
+<!-- Terminal crash trace -->
+<div class="term">
+  <div class="term-head">
+    <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+    <span class="label">UnrealEditor.crash</span>
+  </div>
+  <div class="term-body">
+    <span class="crash">Thread 7 Crashed: GameThread</span><br>
+    <span class="frame"><span class="idx">0</span> <span class="sym">__pthread_kill</span></span>
+    <span class="frame"><span class="idx">1</span> <span class="sym">pthread_kill</span></span>
+    <span class="frame"><span class="idx">2</span> <span class="sym">__abort</span></span>
+    <span class="frame"><span class="idx">3</span> <span class="sym">__stack_chk_fail</span></span>
+    <span class="frame hit"><span class="idx">4</span> <span class="sym">FMacPlatformMemory::GetStats()</span></span>
+    <div class="patched">
+      <span class="pill">Patched</span>
+      <span>UE launches cleanly</span>
+    </div>
+  </div>
+</div>
+
+<div class="content">
+  <div class="tag">Open Source<span class="sep">·</span>MIT<span class="sep">·</span>macOS 26</div>
+  <h1 class="title">UE5 Mac<br>Crash Fix</h1>
+  <p class="tagline">Runtime workaround for the FMacPlatformMemory::GetStats stack overflow that blocks Unreal Editor launch on Tahoe. No source rebuild.</p>
+  <div class="meta">
+    <div class="pill"><span class="lbl">Repo</span><span class="url">github.com/ibrews/unreal-mac-getstats-fix</span></div>
+  </div>
+</div>
+
+<div class="footer">
+  <span>Dyld Interposer · 30 Lines of C</span>
+  <span>UE 5.6 · 5.7 · 5.8</span>
+</div>
+
+<script>
+const cv=document.getElementById('stars'),sc=cv.getContext('2d');
+cv.width=1200;cv.height=630;
+const stars=Array.from({length:90},()=>({
+  x:Math.random()*1200,y:Math.random()*630,
+  r:Math.random()*1.4+.3,o:Math.random()*.5+.15
+}));
+sc.clearRect(0,0,1200,630);
+stars.forEach(s=>{
+  sc.beginPath();sc.arc(s.x,s.y,s.r,0,Math.PI*2);
+  sc.fillStyle=`rgba(210,225,255,${s.o})`;sc.fill();
+});
+</script>
+</body>
+</html>
