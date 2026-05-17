@@ -1,0 +1,11 @@
+#!/bin/zsh
+# Launch UE 5.8 with the GetStats interposer pre-loaded.
+# Installed by `make install`. Override the editor path with UE58_BIN if needed.
+set -e
+FIX_DYLIB="${UE58_FIX_DYLIB:-$HOME/.local/lib/ue58-fix/ue58_macos26_fix.dylib}"
+UE_BIN="${UE58_BIN:-/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor}"
+
+[[ -f "$FIX_DYLIB" ]] || { echo "ue58: missing interposer at $FIX_DYLIB (run 'make install')" >&2; exit 1; }
+[[ -x "$UE_BIN"    ]] || { echo "ue58: UE 5.8 editor not found at $UE_BIN (set UE58_BIN to override)" >&2; exit 1; }
+
+exec env DYLD_INSERT_LIBRARIES="$FIX_DYLIB" "$UE_BIN" "$@"
