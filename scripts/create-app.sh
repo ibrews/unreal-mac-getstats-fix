@@ -60,11 +60,14 @@ cat > "$APP/Contents/Info.plist" << 'PLIST'
 </plist>
 PLIST
 
-# Launcher executable — delegates to the installed ue58 script.
-# BINDIR is baked in at install time; $@ is passed through at launch time.
+# Launcher executable — runs ue58 as a detached child and exits immediately.
+# This stops the Dock bounce: our bundle's process ends, UE runs independently.
+# exec would replace our process (keeping the Dock bounce alive indefinitely
+# since macOS waits for com.ibrews.unrealed-fixed to create a window).
 cat > "$APP/Contents/MacOS/UnrealEditor Fixed" << SCRIPT
 #!/bin/zsh
-exec "$BINDIR/ue58" "\$@"
+"$BINDIR/ue58" "\$@" &
+disown
 SCRIPT
 
 chmod 0755 "$APP/Contents/MacOS/UnrealEditor Fixed"
