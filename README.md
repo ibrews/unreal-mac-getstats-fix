@@ -31,6 +31,24 @@ If `~/.local/bin` isn't on your PATH, add it (`export PATH="$HOME/.local/bin:$PA
 
 To target a different UE install, set `UE58_BIN` before running `ue58`.
 
+## Dock & Finder shortcut (optional)
+
+If you'd rather launch from the Dock, Spotlight, or Finder than from a terminal:
+
+```sh
+make install-app
+```
+
+This creates `~/Applications/UnrealEditor (Fixed).app` — a minimal shell-script app bundle that delegates to the `ue58` wrapper. After it runs you can:
+
+- **Drag it to your Dock** for one-click access
+- **Spotlight** → type "UnrealEditor" → pick "UnrealEditor (Fixed)"
+- **Right-click any `.uproject` → Open With → UnrealEditor (Fixed)**
+
+To remove just the `.app` bundle: `make uninstall-app`. Running `make uninstall` removes everything (dylib, script, and the `.app`).
+
+> **Note:** The `.app` is a plain shell-script bundle — macOS may show a Gatekeeper warning on first launch. Right-click → Open to bypass it, or run `xattr -d com.apple.quarantine ~/Applications/"UnrealEditor (Fixed).app"` to clear the flag permanently.
+
 ## Things to Try
 
 1. **Build and install in one step.**
@@ -39,20 +57,26 @@ To target a different UE install, set `UE58_BIN` before running `ue58`.
    ```
    Produces a universal (arm64 + arm64e + x86_64) dylib at `~/.local/lib/ue58-fix/ue58_macos26_fix.dylib` and a `ue58` launcher at `~/.local/bin/ue58`. Should take under 5 seconds.
 
-2. **Launch UE 5.8.** Run `ue58` from your terminal. The editor's project browser should appear within ~15 seconds. Without the fix, the editor would have crashed at ~3 seconds with `SIGABRT` and dropped a `.ips` report in `~/Library/Logs/DiagnosticReports/`.
+2. **Create the Dock shortcut.**
+   ```sh
+   make install-app
+   ```
+   Creates `~/Applications/UnrealEditor (Fixed).app`. Drag it to your Dock or launch it from Spotlight — no terminal needed afterward.
 
-3. **Confirm the interposer actually hooked the syscalls.**
+3. **Launch UE 5.8.** Double-click the `.app`, or run `ue58` from your terminal. The editor's project browser should appear within ~15 seconds. Without the fix, the editor would have crashed at ~3 seconds with `SIGABRT` and dropped a `.ips` report in `~/Library/Logs/DiagnosticReports/`.
+
+4. **Confirm the interposer actually hooked the syscalls.**
    ```sh
    DYLD_PRINT_INTERPOSING=1 ue58 2>&1 | grep -i "host_statistics64\|task_info" | head
    ```
    You should see dyld report the function replacements at load time.
 
-4. **Open a project.** Pass a `.uproject` path through the wrapper just like you would to `UnrealEditor`:
+5. **Open a project.** Pass a `.uproject` path through the wrapper just like you would to `UnrealEditor`:
    ```sh
    ue58 ~/Documents/Unreal\ Projects/MyProject/MyProject.uproject
    ```
 
-5. **Uninstall when Epic ships the hotfix.**
+6. **Uninstall when Epic ships the hotfix.**
    ```sh
    make uninstall
    ```
