@@ -39,47 +39,81 @@ If you'd rather launch from the Dock, Spotlight, or Finder than from a terminal:
 make install-app
 ```
 
-This creates `~/Applications/UnrealEditor (Fixed).app` — a minimal shell-script app bundle that delegates to the `ue58` wrapper. After it runs you can:
+This creates `~/Applications/UnrealEditor (Fixed).app`. You can drag it to your Dock, launch it from Spotlight, or right-click any `.uproject` → **Open With → UnrealEditor (Fixed)**.
 
-- **Drag it to your Dock** for one-click access
-- **Spotlight** → type "UnrealEditor" → pick "UnrealEditor (Fixed)"
-- **Right-click any `.uproject` → Open With → UnrealEditor (Fixed)**
+**What to expect on first launch:**
 
-To remove just the `.app` bundle: `make uninstall-app`. Running `make uninstall` removes everything (dylib, script, and the `.app`).
+1. macOS may show a Gatekeeper warning ("cannot be opened because it is from an unidentified developer"). Right-click the `.app` → **Open** to bypass it once, or clear the flag permanently:
+   ```sh
+   xattr -d com.apple.quarantine ~/Applications/"UnrealEditor (Fixed).app"
+   ```
+2. The `.app` icon bounces briefly in the Dock, then stops — the wrapper exits as soon as it hands off to UE. This is expected.
+3. UE launches and loads under its own Dock icon. First load takes **1–5 minutes** (longer if shaders need to compile). Subsequent launches are faster.
 
-> **Note:** The `.app` is a plain shell-script bundle — macOS may show a Gatekeeper warning on first launch. Right-click → Open to bypass it, or run `xattr -d com.apple.quarantine ~/Applications/"UnrealEditor (Fixed).app"` to clear the flag permanently.
+To remove just the `.app`: `make uninstall-app`. Running `make uninstall` removes everything (dylib, script, and the `.app`).
 
 ## Things to Try
 
-1. **Build and install in one step.**
+Work through these in order. Each step has a clear success condition.
+
+1. **Build and install.**
    ```sh
    make install
    ```
-   Produces a universal (arm64 + arm64e + x86_64) dylib at `~/.local/lib/ue58-fix/ue58_macos26_fix.dylib` and a `ue58` launcher at `~/.local/bin/ue58`. Should take under 5 seconds.
+   **Success:** both files exist and the wrapper runs without errors:
+   ```sh
+   ls ~/.local/lib/ue58-fix/ue58_macos26_fix.dylib ~/.local/bin/ue58
+   ~/.local/bin/ue58 --version 2>&1 | head -1
+   ```
+   The `--version` call will likely error ("no project specified") — that's fine. What matters is it doesn't say "missing interposer."
 
 2. **Create the Dock shortcut.**
    ```sh
    make install-app
    ```
-   Creates `~/Applications/UnrealEditor (Fixed).app`. Drag it to your Dock or launch it from Spotlight — no terminal needed afterward.
+   **Success:** the app exists in `~/Applications`:
+   ```sh
+   ls ~/Applications/"UnrealEditor (Fixed).app"
+   ```
+   On first open, right-click → **Open** to clear the Gatekeeper warning.
 
-3. **Launch UE 5.8.** Double-click the `.app`, or run `ue58` from your terminal. The editor's project browser should appear within ~15 seconds. Without the fix, the editor would have crashed at ~3 seconds with `SIGABRT` and dropped a `.ips` report in `~/Library/Logs/DiagnosticReports/`.
+3. **Launch the editor and confirm it doesn't crash.**
 
-4. **Confirm the interposer actually hooked the syscalls.**
+   Via the `.app`: double-click `UnrealEditor (Fixed).app` in Finder or Spotlight.
+
+   Via the terminal:
+   ```sh
+   ue58
+   ```
+
+   **Success:** the UE project browser window appears (allow **1–5 minutes** on first launch). Without the fix, UE crashes at ~3 seconds with `SIGABRT` and writes a `.ips` crash report to `~/Library/Logs/DiagnosticReports/`.
+
+4. **Verify the interposer is actually hooked.**
+
+   While UE is launching, run this in a second terminal:
    ```sh
    DYLD_PRINT_INTERPOSING=1 ue58 2>&1 | grep -i "host_statistics64\|task_info" | head
    ```
-   You should see dyld report the function replacements at load time.
+   **Success:** dyld prints lines like:
+   ```
+   dyld[…]: interpose: …fix_host_statistics64… -> …host_statistics64…
+   dyld[…]: interpose: …fix_task_info… -> …task_info…
+   ```
+   If those lines appear, the syscall replacements are active.
 
-5. **Open a project.** Pass a `.uproject` path through the wrapper just like you would to `UnrealEditor`:
+5. **Open a specific project.**
    ```sh
    ue58 ~/Documents/Unreal\ Projects/MyProject/MyProject.uproject
    ```
+   Or right-click the `.uproject` in Finder → **Open With → UnrealEditor (Fixed)**.
+
+   **Success:** the project loads directly into the editor without the project browser.
 
 6. **Uninstall when Epic ships the hotfix.**
    ```sh
    make uninstall
    ```
+   **Success:** `ue58` and the `.app` are gone; UE launches normally via the Launcher.
 
 ## How it works
 
